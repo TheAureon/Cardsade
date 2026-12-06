@@ -4,6 +4,7 @@
  * engine's FxEvents from the local player's point of view, then scored once
  * at the end with `award`.
  */
+import { applyMatch, type DailyMissions, type MissionResult } from './missions';
 import type { CardKind, FxEvent, PlayerId } from '../engine/types';
 
 // ---------- Levels ----------
@@ -180,6 +181,8 @@ export interface Profile {
   season: { id: string; xp: number };
   /** Season rewards you own. */
   owned: string[];
+  /** Today's daily missions (rolled fresh each day). */
+  missions: DailyMissions | null;
 }
 
 export function newProfile(): Profile {
@@ -201,6 +204,7 @@ export function newProfile(): Profile {
     showFoils: true,
     season: { id: '', xp: 0 },
     owned: [],
+    missions: null,
   };
 }
 
@@ -218,6 +222,7 @@ export interface MatchStats {
   reverses: number;
   blocks: number;
   specials: number;
+  ultimates: number;
   maxCardsInAttack: number;
   maxMultiplier: number;
   /** Most cards an opponent lost to one of your Discard cards. */
@@ -252,6 +257,7 @@ export function newMatch(me: PlayerId, opponents: number, startHp: number, team:
     reverses: 0,
     blocks: 0,
     specials: 0,
+    ultimates: 0,
     maxCardsInAttack: 0,
     maxMultiplier: 1,
     maxDiscardForced: 0,
@@ -344,6 +350,9 @@ export function track(stats: MatchStats, e: FxEvent, ctx: TrackContext = {}): Ma
       if (e.by === me && e.who !== me) s.kos++;
       if (e.who === me) s.placement = (ctx.alive ?? 1) + 1;
       break;
+    case 'ultimate':
+      if (e.who === me) s.ultimates++;
+      break;
     case 'turn':
       if (e.who === me) s.myTurns++;
       break;
@@ -430,6 +439,8 @@ export interface Award {
   newFoils: CardKind[];
   lines: XpLine[];
   total: number;
+  /** Daily missions after this match, and the ones it finished. */
+  missions: MissionResult | null;
   /** All achievements unlocked this match, mid-match ones included. */
   achievements: Achievement[];
   xpBefore: number;
@@ -452,7 +463,7 @@ export function award(
   before: Profile,
   xpAtStart: number,
   now: number,
-  options: { mode?: string; extra?: XpLine[] } = {},
+  options: { mode?: string; extra?: XpLine[]; missions?: boolean } = {},
 ): Award {
   const lines: XpLine[] = [{ label: 'Battle fought', xp: 25 }];
   const add = (label: string, xp: number) => xp > 0 && lines.push({ label, xp });
@@ -493,6 +504,15 @@ export function award(
   for (const id of m.unlockedDuring) {
     const a = ACHIEVEMENT_BY_ID[id];
     if (a?.xp) lines.push({ label: `Achievement: ${a.name}`, xp: a.xp });
+  }
+
+  // Daily missions (skipped for practice modes).
+  let missions: MissionResult | null = null;
+  if (options.missions !== false) {
+    missions = applyMatch(profile.missions, m, options.mode ?? 'quick', now);
+    const missionXp = missions.lines.reduce((sum, l) => sum + l.xp, 0);
+    lines.push(...missions.lines);
+    profile = { ...profile, xp: profile.xp + missionXp, missions: missions.missions };
   }
 
   const levelBefore = levelInfo(xpAtStart).level;
@@ -538,6 +558,7 @@ export function award(
     newFoils,
     lines,
     total,
+    missions,
     achievements: earned,
     xpBefore: xpAtStart,
     xpAfter: profile.xp,

@@ -10,6 +10,7 @@ import { sfx } from './sound';
 import { levelInfo } from '../progress/progression';
 import { getProfile, subscribeProfile, titleName } from './profileStore';
 import { LevelShield } from './Progress';
+import { MissionsPanel, useMissions } from './Missions';
 
 const ORBIT: Card[] = [
   { id: 'o1', kind: 'reverse', value: 0 },
@@ -40,6 +41,9 @@ export function MenuScreen({
 }) {
   const profile = useSyncExternalStore(subscribeProfile, getProfile);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
+  const missions = useMissions();
+  const missionsDone = missions.list.filter((m) => m.done).length;
 
   useEffect(() => {
     music.setIntensity(1);
@@ -55,8 +59,11 @@ export function MenuScreen({
   // Enter or Space starts, like an arcade cabinet.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (rulesOpen) {
-        if (e.key === 'Escape') setRulesOpen(false);
+      if (rulesOpen || missionsOpen) {
+        if (e.key === 'Escape') {
+          setRulesOpen(false);
+          setMissionsOpen(false);
+        }
         return;
       }
       if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) play();
@@ -112,6 +119,27 @@ export function MenuScreen({
             <small>{titleName(profile)} · Profile & achievements</small>
           </span>
         </button>
+        <button
+          type="button"
+          className={`menu-missions${missionsDone < missions.list.length ? ' todo' : ''}`}
+          onClick={() => {
+            unlockAudio();
+            sfx.click();
+            setMissionsOpen(true);
+          }}
+        >
+          <span className="menu-missions-pips" aria-hidden="true">
+            {missions.list.map((m, i) => (
+              <i key={i} className={`r-${m.rarity}${m.done ? ' done' : ''}`} />
+            ))}
+          </span>
+          <span>
+            <b>Daily missions</b>
+            <small>
+              {missionsDone}/{missions.list.length} done{missions.rerolls ? ' · 🎲 reroll ready' : ''}
+            </small>
+          </span>
+        </button>
         <div className="title-row">
           <button
             type="button"
@@ -151,6 +179,7 @@ export function MenuScreen({
         ))}
       </div>
 
+      {missionsOpen && <MissionsPanel onClose={() => setMissionsOpen(false)} />}
       {rulesOpen && (
         <div className="overlay" onClick={() => setRulesOpen(false)}>
           <div className="comic-panel rules rules-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="How to play">

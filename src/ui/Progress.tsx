@@ -1,6 +1,7 @@
 /** Progression UI: achievement medallions, the level shield, the XP bar and the results panel. */
 import { useEffect, useState, type CSSProperties } from 'react';
 import { CARD_INFO } from '../engine/cards';
+import { MissionList } from './Missions';
 import { levelInfo, ordinal, type Achievement, type Award } from '../progress/progression';
 
 const TIER_FILL: Record<Achievement['tier'], [string, string, string]> = {
@@ -175,6 +176,22 @@ export function Results({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {award.missions && (
+          <div className="results-section">
+            <h3>
+              Daily missions{' '}
+              <span className="muted">
+                {award.missions.missions.list.filter((m) => m.done).length}/{award.missions.missions.list.length}
+                {award.missions.sweep ? ' · sweep!' : ''}
+              </span>
+            </h3>
+            <MissionList
+              missions={award.missions.missions}
+              highlight={[...award.missions.completed, ...award.missions.advanced].map((m) => m.def)}
+            />
           </div>
         )}
 

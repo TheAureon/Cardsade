@@ -112,6 +112,7 @@ Pick a mode from **Play**:
 - **Wild events:** every 5 turns a random event shakes up the table for a round: Double Damage, Mirror Ban, Silence, Frenzy, Card Rain, Healing Spring or Chaos Shuffle.
 - **Teams:** you can't target allies, and a team wins when all its rivals are out.
 - **Emotes:** tap Emote to taunt, and bots answer back.
+- **Daily missions:** three random goals each day, rolled from 17 kinds (deal damage, land a big hit, use ultimates, beat a boss and more), with random targets and rewards. Each rolls a rarity (Common, Rare, Epic or Legendary; rarer pays more) and has a 20% hidden chance to be **Lucky** and pay double. You get one free reroll a day, finishing all three pays a +100 XP sweep bonus, and progress carries across matches until midnight. The rolls are seeded from the date, so reloading doesn't change them. Pass & Play and the tutorial don't count.
 - **Card foils:** play a card type 15 times to earn its holographic foil.
 - **Seasons:** each month is a new 30-tier season fed by your XP, with exclusive titles, tables and card backs to keep.
 - **Stats and replays:** the Stats screen charts your last 20 games, lists your favourite cards and keeps your last 10 matches as replays you can watch at ½× to 4× speed. Replays are exact because the engine is deterministic: a recording is just the seats, the config and the actions.

@@ -4749,3 +4749,239 @@ summary:focus-visible {
     transform: translateX(50%);
   }
 }
+
+/* Daily missions */
+.menu-missions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 6px 10px;
+  text-align: left;
+  color: var(--paper);
+  background: rgba(20, 0, 2, 0.6);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform 0.12s var(--spring);
+}
+.menu-missions:hover {
+  transform: translateY(-2px) scale(1.03);
+}
+.menu-missions > span:last-child {
+  display: grid;
+}
+.menu-missions b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+}
+.menu-missions small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.menu-missions-pips {
+  display: flex;
+  gap: 4px;
+}
+.menu-missions-pips i {
+  width: 12px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--rarity);
+  opacity: 0.45;
+}
+.menu-missions-pips i.done {
+  opacity: 1;
+  box-shadow: 0 0 8px var(--rarity);
+}
+.menu-missions.todo .menu-missions-pips i:not(.done) {
+  animation: throb 1.6s ease-in-out infinite;
+}
+.r-common {
+  --rarity: #8a96a6;
+}
+.r-rare {
+  --rarity: #1f7ae0;
+}
+.r-epic {
+  --rarity: #8a3fe0;
+}
+.r-legendary {
+  --rarity: #f2a705;
+}
+.overlay .missions-panel {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 520px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 18px;
+  color: var(--ink);
+}
+.missions-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.missions-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 2rem;
+  letter-spacing: 0.03em;
+}
+.missions-panel .muted {
+  color: #666;
+  font-size: 0.85rem;
+}
+.missions-note {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #444;
+}
+.mission-list {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  display: grid;
+  gap: 8px;
+}
+.mission {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px 8px 16px;
+  color: var(--ink);
+  background: #fff8e6;
+  border: 3px solid var(--ink);
+  border-left: 10px solid var(--rarity);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--ink);
+  animation: rise-in 0.35s var(--spring) both;
+  animation-delay: calc(var(--i) * 0.08s);
+}
+.mission.r-legendary {
+  background: linear-gradient(110deg, #fff3c4 30%, #fffbe8 45%, #fff3c4 60%) 0 0 / 300% 100%;
+  animation:
+    rise-in 0.35s var(--spring) both,
+    shimmer 3s linear infinite;
+}
+.mission.r-epic {
+  background: #f6efff;
+}
+.mission-rarity {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rarity);
+}
+.mission-text {
+  padding-right: 34px;
+  font-size: 1rem;
+  font-weight: 900;
+}
+.mission-track {
+  height: 10px;
+  overflow: hidden;
+  background: #e8e1cf;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+}
+.mission-track span {
+  display: block;
+  height: 100%;
+  background: var(--rarity);
+  transition: width 0.8s var(--spring) 0.3s;
+}
+.mission-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.mission-foot small {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #555;
+}
+.mission-xp {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.15rem;
+  color: #2b8a4c;
+}
+.mission-lucky {
+  margin-left: 8px;
+  padding: 0 6px;
+  font-style: normal;
+  font-weight: 900;
+  color: var(--ink);
+  background: var(--gold);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+.mission.done .mission-text {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  opacity: 0.7;
+}
+.mission.done::after {
+  content: '✓';
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #fff;
+  background: var(--green);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.mission.fresh {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.mission.fresh.done::after {
+  animation: pop-in 0.45s var(--spring) both 0.6s;
+}
+.mission.spinning {
+  --rarity: var(--steel);
+}
+.mission.spinning .mission-text {
+  filter: blur(0.6px);
+}
+.mission-reroll {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 1.1rem;
+  line-height: 1;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 2px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.15s var(--spring);
+}
+.mission-reroll:hover {
+  transform: rotate(-20deg) scale(1.12);
+}
+.mission-reroll:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
