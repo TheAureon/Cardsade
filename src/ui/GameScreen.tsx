@@ -169,10 +169,89 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
     );
   }, []);
 
+  /**
+   * Hit-stop: freeze every running animation for a few frames on impact, the
+   * way fighting games sell a heavy blow, then let it all snap back into motion.
+   */
+  const hitStop = useCallback((ms: number) => {
+    const root = arenaRef.current;
+    if (reducedMotion() || !root || ms <= 0) return;
+    const frozen = root.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
+    frozen.forEach((a) => a.pause());
+    setTimeout(() => frozen.forEach((a) => a.playState === 'paused' && a.play()), ms);
+  }, []);
+
+  /** Knock the struck seat away from whoever hit it, with a white impact frame. */
+  const knockback = useCallback((from: PlayerId, to: PlayerId, amount: number) => {
+    if (reducedMotion()) return;
+    const el = document.querySelector(seatSelector(to));
+    if (!el) return;
+    const a = seatPoint(from);
+    const b = seatPoint(to);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const [ux, uy] = from === to || len < 1 ? [0, 1] : [(b.x - a.x) / len, (b.y - a.y) / len];
+    const k = Math.min(6 + amount * 0.45, 30);
+    el.animate(
+      [
+        { translate: '0 0', filter: 'brightness(3) saturate(0)' },
+        { translate: `${ux * k}px ${uy * k}px`, filter: 'brightness(1.6)', offset: 0.18 },
+        { translate: `${-ux * k * 0.25}px ${-uy * k * 0.25}px`, filter: 'none', offset: 0.55 },
+        { translate: '0 0', filter: 'none' },
+      ],
+      { duration: 420 + k * 6, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+    );
+  }, []);
+
+  /** A quick camera punch-in on the whole table for heavy hits. */
+  const punch = useCallback((strength: number) => {
+    if (reducedMotion() || !boardRef.current) return;
+    const s = 1 + Math.min(strength, 1) * 0.045;
+    boardRef.current.animate([{ scale: '1' }, { scale: String(s), offset: 0.2 }, { scale: '1' }], {
+      duration: 300,
+      easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)',
+    });
+  }, []);
+
+  /** Kill-cam: everything on screen slows to a crawl for a beat, then eases back. */
+  const slowMo = useCallback((ms: number) => {
+    const root = arenaRef.current;
+    if (reducedMotion() || !root) return;
+    const anims = root.getAnimations({ subtree: true });
+    anims.forEach((a) => (a.playbackRate = 0.3));
+    setTimeout(() => root.getAnimations({ subtree: true }).forEach((a) => (a.playbackRate = 1)), ms);
+  }, []);
+
+  /** Rumble on phones that support it. */
+  const buzz = useCallback((pattern: number | number[]) => {
+    if (reducedMotion()) return;
+    try {
+      navigator.vibrate?.(pattern);
+    } catch {
+      /* not allowed before a gesture; ignore */
+    }
+  }, []);
+
+  /** How many times the current attack or effect has bounced back and forth. */
+  const chainLen = useRef(0);
+
   const playFx = useCallback(
     (e: FxEvent, d: number, scene = false) => {
       const { add, later } = fx;
       const reduced = reducedMotion();
+      const bounce = (from: PlayerId, to: PlayerId, delay: number) => {
+        chainLen.current += 1;
+        const n = chainLen.current;
+        if (n < 2) return;
+        const a = seatPoint(from);
+        const b = seatPoint(to);
+        add(
+          { kind: 'float', x: (a.x + b.x) / 2, y: Math.max((a.y + b.y) / 2 - 40, 110), text: `CHAIN ×${n}!`, variant: 'chain', size: Math.min(0.9 + n * 0.12, 1.6) },
+          1100,
+          delay,
+        );
+        later(() => sfx.chain(n), delay);
+        if (n >= 3) later(() => shake(4 + n * 2), delay);
+      };
       const stamp = (id: PlayerId, text: string, variant: StampVariant, big = false) => {
         const p = seatPoint(id);
         const x = Math.min(Math.max(p.x, 110), window.innerWidth - 110);
@@ -201,11 +280,13 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
           }
           break;
         case 'attack':
+          chainLen.current = 0;
           fly(e.from, e.to, 'attack', String(e.amount));
           later(sfx.whoosh, d);
           if (e.to === me) incoming(d + 380);
           break;
         case 'action':
+          chainLen.current = 0;
           fly(e.from, e.to, 'action', CARD_INFO[e.card].symbol);
           later(sfx.zap, d);
           if (e.to === me) incoming(d + 380);
@@ -214,6 +295,7 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
           stamp(e.from, 'REVERSE!', 'reverse');
           fly(e.from, e.to, 'reverse', e.amount === null ? '⇄' : String(e.amount), d + 120);
           if (!scene) later(sfx.reverse, d);
+          bounce(e.from, e.to, d + 260);
           if (e.to === me) incoming(d + 480);
           break;
         case 'block':
@@ -226,6 +308,7 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
           stamp(e.from, 'SKIP!', 'skip');
           fly(e.from, e.to, 'skip', '⦸', d + 100);
           later(sfx.skip, d);
+          bounce(e.from, e.to, d + 240);
           if (e.to === me) incoming(d + 460);
           break;
         case 'cancelled':
@@ -243,15 +326,27 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
           break;
         case 'damage': {
           const p = seatPoint(e.to);
-          burst(e.to, 14 + Math.min(e.amount, 40), 70 + Math.min(e.amount, 60) * 1.6, PALETTES.hit);
-          add({ kind: 'float', x: p.x, y: p.y - 20, text: `-${e.amount}`, variant: 'damage' }, 1100, d);
+          // Freeze on impact first, then let the shake, knockback and debris loose.
+          const stop = Math.round(Math.min(40 + e.amount * 2.2, 170));
+          const after = reduced ? d : d + stop;
+          burst(e.to, 14 + Math.min(e.amount, 40), 70 + Math.min(e.amount, 60) * 1.6, PALETTES.hit, after);
+          add(
+            { kind: 'float', x: p.x, y: p.y - 20, text: `-${e.amount}`, variant: 'damage', size: Math.min(0.8 + e.amount / 40, 1.9) },
+            1100,
+            after,
+          );
           if (e.amount >= 25) stamp(e.to, e.amount >= 50 ? 'DEVASTATING!' : 'CRITICAL!', 'hit');
+          later(() => sfx.hit(e.amount), d);
+          later(() => hitStop(stop), d);
           later(() => {
             shake((3 + e.amount / 3) * (e.to === me ? 1.3 : 0.6));
-            jolt(e.to);
-          }, d);
-          if (e.to === me) add({ kind: 'flash' }, 450, d);
-          later(() => sfx.hit(e.amount), d);
+            knockback(e.from, e.to, e.amount);
+            if (e.amount >= 15) punch(e.amount / 50);
+          }, after);
+          if (e.to === me) {
+            add({ kind: 'flash' }, 450, d);
+            later(() => buzz(Math.min(30 + e.amount * 3, 220)), d);
+          }
           break;
         }
         case 'discard': {
@@ -268,7 +363,11 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
         case 'ko':
           stamp(e.who, 'K.O.!', 'ko', true);
           burst(e.who, 46, 170, PALETTES.party);
-          later(() => shake(22), d);
+          later(() => {
+            shake(22);
+            punch(1);
+          }, d);
+          if (e.who === me) later(() => buzz([120, 60, 220]), d);
           if (!scene) {
             later(sfx.ko, d);
             later(() => music.sting('ko'), d);
@@ -276,7 +375,9 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
           break;
         case 'win': {
           const mine = e.who === me || (e.team !== null && e.team === myTeam);
+          later(() => slowMo(900), d);
           if (mine && !reduced) add(makeConfetti(), 4200, d + 200);
+          if (mine) later(() => buzz([60, 40, 60, 40, 160]), d + 200);
           later(() => {
             // The music sting is the fanfare; fall back to the effect version when music is off.
             if (isMuted('music')) (mine ? sfx.win : sfx.lose)();
@@ -337,7 +438,7 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
           break;
       }
     },
-    [fx, me, myTeam, shake, jolt, fighterOf],
+    [fx, me, myTeam, shake, jolt, fighterOf, hitStop, knockback, punch, slowMo, buzz],
   );
 
   // ---------- Soundtrack: battle theme, hotter when things get dangerous ----------
@@ -349,6 +450,7 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
     pending.kind !== 'gameOver' &&
     !self.eliminated &&
     (self.hp <= 25 || standing === 2 || (pending.kind === 'response' && pending.player === me));
+  const lowHp = !self.eliminated && pending.kind !== 'gameOver' && self.hp > 0 && self.hp <= 25;
   useEffect(() => {
     music.setIntensity(danger ? 2 : 1);
   }, [danger]);
@@ -707,6 +809,7 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
         </section>
       </div>
 
+      {lowHp && <div className="low-hp-vignette" aria-hidden="true" />}
       <FxLayer items={fx.items} />
 
       {emoteOpen && (
@@ -919,15 +1022,51 @@ function HitBurst({ hp }: { hp: number }) {
 
 /** HP bar with a trailing "ghost" chunk that drains after the hit, fighting-game style. */
 function HpBar({ hp, max }: { hp: number; max: number }) {
+  const shown = useRolling(hp);
+  const [bump, setBump] = useState(0);
+  const prev = useRef(hp);
+  useEffect(() => {
+    if (hp !== prev.current) setBump((b) => b + 1);
+    prev.current = hp;
+  }, [hp]);
   const pct = Math.max(0, Math.min(100, (hp / max) * 100));
   const level = pct > 50 ? 'high' : pct > 20 ? 'mid' : 'low';
   return (
     <span className="hp" role="meter" aria-valuenow={hp} aria-valuemin={0} aria-valuemax={max} aria-label="Health">
       <span className="hp-ghost" style={{ width: `${pct}%` }} />
       <span className={`hp-fill ${level}`} style={{ width: `${pct}%` }} />
-      <span className="hp-text">{hp} HP</span>
+      <span className={`hp-text${bump ? ' bump' : ''}`} key={bump}>
+        {shown} HP
+      </span>
     </span>
   );
+}
+
+/** Rolls a number toward its new value, like a slot counter, instead of snapping. */
+function useRolling(value: number, ms = 550): number {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value || reducedMotion()) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms);
+      const eased = 1 - Math.pow(1 - k, 3);
+      const v = Math.round(start + (value - start) * eased);
+      from.current = v;
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, ms]);
+  return shown;
 }
 
 function Swirl() {
