@@ -995,7 +995,7 @@ summary:focus-visible {
     0 0.22em 0 rgba(0, 0, 0, 0.5),
     0 0.6em 1.2em rgba(0, 0, 0, 0.3);
   transform: translateY(var(--lift, 0px)) skew(var(--skx, 0deg), var(--sky, 0deg));
-  transition: transform 0.2s var(--spring), box-shadow 0.15s ease, filter 0.15s ease;
+  transition: transform 0.2s var(--spring), box-shadow 0.15s ease, filter 0.15s ease, scale 0.25s var(--spring);
 }
 .card::after {
   content: '';
@@ -1774,6 +1774,57 @@ summary:focus-visible {
   100% {
     transform: translate(10px, 108vh) rotate(var(--rot));
   }
+}
+/* ---------- Extra juice: chains, low HP, rolling HP, press squash ---------- */
+.fx-float.v-chain {
+  font-size: 2rem;
+  color: var(--gold);
+  text-shadow: 0.05em 0.07em 0 #7a0008;
+  rotate: -6deg;
+  animation-duration: 1s;
+}
+.hp-text.bump {
+  animation: hp-bump 0.4s var(--spring, cubic-bezier(0.3, 1.6, 0.5, 1));
+}
+@keyframes hp-bump {
+  0% {
+    scale: 1;
+  }
+  30% {
+    scale: 1.35;
+    color: #fff4c2;
+  }
+  100% {
+    scale: 1;
+  }
+}
+.low-hp-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(200, 0, 20, 0.42) 100%);
+  animation: heartbeat 1.05s ease-in-out infinite;
+}
+@keyframes heartbeat {
+  0%,
+  40%,
+  100% {
+    opacity: 0.35;
+  }
+  12% {
+    opacity: 1;
+  }
+  26% {
+    opacity: 0.55;
+  }
+  32% {
+    opacity: 0.9;
+  }
+}
+.card:not(:disabled):active {
+  scale: 0.9;
+  transition: scale 0.06s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   *,

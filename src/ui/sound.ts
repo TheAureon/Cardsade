@@ -112,6 +112,17 @@ export const sfx = {
     [72, 67, 64].forEach((n, i) => marimba(r.ac, r.out, r.t + 0.19 + i * 0.05, n, 0.18));
     brass(r.ac, r.out, r.t + 0.18, [52, 59, 64], 0.3, 0.06, 2600);
   },
+  /** Each bounce of a chain rings a step higher, so a long back-and-forth builds. */
+  chain(n: number) {
+    const r = ready();
+    if (!r) return;
+    const step = Math.min(n, 8);
+    const root = 72 + step * 2;
+    bell(r.ac, r.out, r.t, root, 0.5, 0.07);
+    bell(r.ac, r.out, r.t + 0.06, root + 7, 0.5, 0.06);
+    if (n >= 3) brass(r.ac, r.out, r.t + 0.04, [root - 24, root - 17, root - 12], 0.25, 0.04 + step * 0.006, 2400);
+    if (n >= 4) crash(r.ac, r.out, r.t + 0.04, 0.06 + step * 0.01);
+  },
   /** Skip: two falling marimba notes cut off by the clock. */
   skip() {
     const r = ready();

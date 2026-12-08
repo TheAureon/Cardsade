@@ -20,7 +20,7 @@ export type FxItem = { id: number } & (
   | { kind: 'projectile'; x1: number; y1: number; x2: number; y2: number; variant: ProjectileVariant; label?: string }
   | { kind: 'stamp'; x: number; y: number; text: string; variant: StampVariant; big?: boolean }
   | { kind: 'particles'; x: number; y: number; pieces: Piece[] }
-  | { kind: 'float'; x: number; y: number; text: string; variant: 'damage' | 'info' | 'heal' }
+  | { kind: 'float'; x: number; y: number; text: string; variant: 'damage' | 'info' | 'heal' | 'chain'; size?: number }
   | { kind: 'banner'; text: string; variant: 'turn' | 'incoming' | 'event' }
   | { kind: 'flash' }
   | { kind: 'confetti'; pieces: Piece[] }
@@ -174,7 +174,11 @@ export function FxLayer({ items }: { items: FxItem[] }) {
             );
           case 'float':
             return (
-              <div key={item.id} className={`fx-float v-${item.variant}`} style={{ left: px(item.x), top: px(item.y) }}>
+              <div
+                key={item.id}
+                className={`fx-float v-${item.variant}`}
+                style={{ left: px(item.x), top: px(item.y), scale: item.size ? String(item.size) : undefined }}
+              >
                 {item.text}
               </div>
             );
