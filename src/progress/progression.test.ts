@@ -8,6 +8,8 @@ import {
   newMatch,
   newProfile,
   ordinal,
+  rollLoot,
+  streakBonus,
   track,
   unlocksBetween,
   xpForLevel,
@@ -121,5 +123,63 @@ describe('achievements and awards', () => {
 
   it('formats ordinals', () => {
     expect([1, 2, 3, 4, 11, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '22nd']);
+  });
+});
+
+describe('win streaks and loot', () => {
+  const win = (events: [FxEvent, object?][] = []) => play([...events, [{ type: 'win', who: 'me', team: null }]], 1);
+  const lose = () => play([[{ type: 'ko', who: 'me', by: 'b1' }, { alive: 1 }]], 1);
+
+  it('counts wins in a row, pays a growing bonus and resets on a loss', () => {
+    let p = newProfile();
+    const first = award(win(), p, p.xp, 1, { missions: false });
+    expect(first.streak).toBe(1);
+    expect(first.lines.some((l) => l.label.startsWith('Win streak'))).toBe(false);
+    p = first.profile;
+    const second = award(win(), p, p.xp, 2, { missions: false });
+    expect(second.streak).toBe(2);
+    expect(second.lines.find((l) => l.label === 'Win streak ×2')?.xp).toBeGreaterThan(0);
+    p = second.profile;
+    const lost = award(lose(), p, p.xp, 3, { missions: false });
+    expect(lost.streakBefore).toBe(2);
+    expect(lost.streak).toBe(0);
+    expect(lost.profile.bestStreak).toBe(2);
+  });
+
+  it('caps the streak bonus at +50%', () => {
+    expect(streakBonus(1)).toBe(0);
+    expect(streakBonus(3)).toBeCloseTo(0.2);
+    expect(streakBonus(20)).toBe(0.5);
+  });
+
+  it('unlocks On Fire at three wins in a row', () => {
+    const p = { ...newProfile(), streak: 2 };
+    const a = award(win(), p, p.xp, 1, { missions: false });
+    expect(a.achievements.map((x) => x.id)).toContain('on_fire');
+  });
+
+  it('rolls a chest only for winners, and pays its XP', () => {
+    const p = newProfile();
+    const noRoll = award(win(), p, 0, 1, { missions: false });
+    expect(noRoll.loot).toBeNull();
+    const rolled = award(win(), p, 0, 1, { missions: false, lootRoll: 0.01 });
+    expect(rolled.loot).toEqual({ rarity: 'legendary', xp: 250 });
+    expect(rolled.total).toBe(noRoll.total + 250);
+    expect(award(lose(), p, 0, 1, { missions: false, lootRoll: 0.01 }).loot).toBeNull();
+  });
+
+  it('maps rolls onto rarities', () => {
+    expect(rollLoot(0.04).rarity).toBe('legendary');
+    expect(rollLoot(0.1).rarity).toBe('epic');
+    expect(rollLoot(0.3).rarity).toBe('rare');
+    expect(rollLoot(0.9).rarity).toBe('common');
+    expect(rollLoot(0.999).rarity).toBe('common');
+  });
+
+  it('flags a new personal-best hit', () => {
+    const p = { ...newProfile(), biggestHit: 20 };
+    const m = play([[{ type: 'damage', from: 'me', to: 'b1', amount: 30, hp: 70 }]], 1);
+    expect(award(m, p, 0, 1, { missions: false }).newBestHit).toBe(true);
+    expect(award(m, { ...p, biggestHit: 40 }, 0, 1, { missions: false }).newBestHit).toBe(false);
   });
 });

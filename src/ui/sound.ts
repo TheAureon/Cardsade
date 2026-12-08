@@ -187,6 +187,32 @@ export const sfx = {
     [72, 76, 79, 84].forEach((n, i) => bell(r.ac, r.out, hit + i * 0.08, n, 1, 0.08));
     crash(r.ac, r.out, hit, 0.18);
   },
+  /** Level up: a rising bell arpeggio over a brass chord. */
+  levelUp() {
+    const r = ready();
+    if (!r) return;
+    [72, 76, 79, 84, 88].forEach((n, i) => bell(r.ac, r.out, r.t + i * 0.07, n, 0.8, 0.08));
+    brass(r.ac, r.out, r.t + 0.35, [60, 64, 67, 72], 1.1, 0.05, 3000);
+    crash(r.ac, r.out, r.t + 0.35, 0.1);
+  },
+  /** A chest rattling before it opens. */
+  chestShake() {
+    const r = ready();
+    if (!r) return;
+    for (let i = 0; i < 5; i++) tickBlock(r.ac, r.out, r.t + i * 0.12, 0.08 + i * 0.02, i % 2 === 0);
+    swell(r.ac, r.out, r.t, r.t + 0.65, 0.12);
+  },
+  /** The chest bursts open; rarer loot gets a bigger fanfare. */
+  chestOpen(rarity: 'common' | 'rare' | 'epic' | 'legendary') {
+    const r = ready();
+    if (!r) return;
+    const tier = { common: 0, rare: 1, epic: 2, legendary: 3 }[rarity];
+    [76, 79, 84, 88, 91, 96].slice(0, 3 + tier).forEach((n, i) => bell(r.ac, r.out, r.t + i * 0.06, n, 0.7, 0.07));
+    noiseHit(r.ac, r.out, r.t, 0.15, 0.25, 'highpass', 4000);
+    if (tier >= 1) brass(r.ac, r.out, r.t + 0.1, [55, 62, 67], 0.6 + tier * 0.3, 0.04 + tier * 0.015, 3000);
+    if (tier >= 2) crash(r.ac, r.out, r.t + 0.1, 0.12);
+    if (tier >= 3) braaam(r.ac, r.out, r.t + 0.1, 43, 1.6, 0.06);
+  },
   /** Defeat (used when music is off): a falling horn over low strings. */
   lose() {
     const r = ready();

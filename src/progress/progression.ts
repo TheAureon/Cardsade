@@ -183,6 +183,9 @@ export interface Profile {
   owned: string[];
   /** Today's daily missions (rolled fresh each day). */
   missions: DailyMissions | null;
+  /** Wins in a row right now, and the best run ever. */
+  streak: number;
+  bestStreak: number;
 }
 
 export function newProfile(): Profile {
@@ -205,6 +208,8 @@ export function newProfile(): Profile {
     season: { id: '', xp: 0 },
     owned: [],
     missions: null,
+    streak: 0,
+    bestStreak: 0,
   };
 }
 
@@ -397,6 +402,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'phoenix', name: 'Phoenix', description: 'Win after dropping to 20 HP or less.', icon: '♨', tier: 'silver', xp: 150, when: 'end', check: (m) => m.won && m.lowestHp <= 20 },
   { id: 'full_house', name: 'Full House', description: 'Win against 5 rivals.', icon: '5v1', tier: 'gold', xp: 250, when: 'end', check: (m) => m.won && m.opponents >= 5 },
   { id: 'blitz', name: 'Blitz', description: 'Win within 8 of your own turns.', icon: '⚡', tier: 'gold', xp: 200, when: 'end', check: (m) => m.won && m.myTurns <= 8 },
+  { id: 'on_fire', name: 'On Fire', description: 'Win 3 games in a row.', icon: '🔥3', tier: 'silver', xp: 150, when: 'end', check: (_m, p) => p.streak >= 3 },
+  { id: 'unstoppable', name: 'Unstoppable', description: 'Win 5 games in a row.', icon: '🔥5', tier: 'gold', xp: 300, when: 'end', check: (_m, p) => p.streak >= 5 },
   { id: 'veteran', name: 'Veteran', description: 'Play 25 games.', icon: '25', tier: 'silver', xp: 150, when: 'end', check: (_m, p) => p.games >= 25 },
   { id: 'crusader', name: 'True Crusader', description: 'Win 10 games.', icon: '10★', tier: 'silver', xp: 200, when: 'end', check: (_m, p) => p.wins >= 10 },
   { id: 'warlord', name: 'Warlord', description: 'Win 50 games.', icon: '50★', tier: 'gold', xp: 500, when: 'end', check: (_m, p) => p.wins >= 50 },
@@ -430,6 +437,41 @@ export interface XpLine {
   xp: number;
 }
 
+// ---------- Win streaks ----------
+
+/** Each win in a row after the first adds 10% to the battle XP, up to +50%. */
+export function streakBonus(streak: number): number {
+  return Math.min(0.1 * Math.max(0, streak - 1), 0.5);
+}
+
+// ---------- Loot chests ----------
+
+export type LootRarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+export interface Loot {
+  rarity: LootRarity;
+  xp: number;
+}
+
+/** Chance (cumulative from the top) and XP for each chest rarity. */
+export const LOOT_TABLE: { rarity: LootRarity; chance: number; xp: number }[] = [
+  { rarity: 'legendary', chance: 0.05, xp: 250 },
+  { rarity: 'epic', chance: 0.15, xp: 120 },
+  { rarity: 'rare', chance: 0.3, xp: 60 },
+  { rarity: 'common', chance: 0.5, xp: 30 },
+];
+
+/** Turns a roll in [0, 1) into a chest. Longer streaks nudge the odds toward the rare end. */
+export function rollLoot(roll: number, streak = 0): Loot {
+  const luck = Math.min(Math.max(0, streak - 1) * 0.02, 0.1);
+  let edge = 0;
+  for (const row of LOOT_TABLE) {
+    edge += row.chance + (row.rarity === 'common' ? 0 : luck / 3);
+    if (roll < edge) return { rarity: row.rarity, xp: row.xp };
+  }
+  return { rarity: 'common', xp: 30 };
+}
+
 export interface Award {
   /** Season track before and after this match. */
   seasonBefore: number;
@@ -443,6 +485,14 @@ export interface Award {
   missions: MissionResult | null;
   /** All achievements unlocked this match, mid-match ones included. */
   achievements: Achievement[];
+  /** Win streak before and after this match (after is 0 on a loss), and the best ever. */
+  streakBefore: number;
+  streak: number;
+  bestStreak: number;
+  /** A chest for winning, opened on the results screen. Its XP is already in `total`. */
+  loot: Loot | null;
+  /** This match's biggest hit beat your old record. */
+  newBestHit: boolean;
   xpBefore: number;
   xpAfter: number;
   levelBefore: number;
@@ -463,7 +513,7 @@ export function award(
   before: Profile,
   xpAtStart: number,
   now: number,
-  options: { mode?: string; extra?: XpLine[]; missions?: boolean } = {},
+  options: { mode?: string; extra?: XpLine[]; missions?: boolean; lootRoll?: number } = {},
 ): Award {
   const lines: XpLine[] = [{ label: 'Battle fought', xp: 25 }];
   const add = (label: string, xp: number) => xp > 0 && lines.push({ label, xp });
@@ -479,9 +529,20 @@ export function award(
   for (const x of options.extra ?? []) add(x.label, x.xp);
   const extraXp = (options.extra ?? []).reduce((sum, x) => sum + Math.max(0, x.xp), 0);
 
+  // Win streak: a bonus on top of the battle XP for every win in a row.
+  const streakBefore = before.streak ?? 0;
+  const streak = m.won ? streakBefore + 1 : 0;
+  const streakXp = m.won ? Math.round((base + rivalBonus) * streakBonus(streak)) : 0;
+  add(`Win streak ×${streak}`, streakXp);
+
+  // Winners get a chest; its XP is paid now and revealed on the results screen.
+  const loot = m.won && options.lootRoll !== undefined ? rollLoot(options.lootRoll, streak) : null;
+
   let profile: Profile = {
     ...before,
-    xp: before.xp + base + rivalBonus + extraXp,
+    streak,
+    bestStreak: Math.max(before.bestStreak ?? 0, streak),
+    xp: before.xp + base + rivalBonus + extraXp + streakXp + (loot?.xp ?? 0),
     games: before.games + 1,
     wins: before.wins + (m.won ? 1 : 0),
     kos: before.kos + m.kos,
@@ -560,6 +621,11 @@ export function award(
     total,
     missions,
     achievements: earned,
+    streakBefore,
+    streak,
+    bestStreak: profile.bestStreak,
+    loot,
+    newBestHit: before.biggestHit > 0 && m.biggestHit > before.biggestHit,
     xpBefore: xpAtStart,
     xpAfter: profile.xp,
     levelBefore,
