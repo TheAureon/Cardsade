@@ -78,7 +78,18 @@ function pointOf(selector: string) {
 const seatSelector = (id: PlayerId) => `[data-seat="${CSS.escape(id)}"]`;
 const seatPoint = (id: PlayerId) => pointOf(seatSelector(id));
 
-export function GameScreen({ client, onExit, options }: { client: GameClient; onExit: () => void; options: ScreenOptions }) {
+export function GameScreen({
+  client,
+  onExit,
+  onRematch,
+  options,
+}: {
+  client: GameClient;
+  onExit: () => void;
+  /** Start the same setup again from the results screen. */
+  onRematch?: () => void;
+  options: ScreenOptions;
+}) {
   const view = useSyncExternalStore(client.subscribe, client.getView);
   const me = view.viewer;
   const pending = view.pending;
@@ -517,7 +528,11 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
     const m = { ...match.current, finalHp: hp };
     let scored: Award | null = null;
     if (options.track) {
-      scored = scoreMatch(m, getProfile(), xpAtStart.current, Date.now(), { mode: options.mode, extra: options.extraXp?.(m.won) });
+      scored = scoreMatch(m, getProfile(), xpAtStart.current, Date.now(), {
+        mode: options.mode,
+        extra: options.extraXp?.(m.won),
+        lootRoll: Math.random(),
+      });
       saveProfile(scored.profile);
     }
     const rec = options.recording?.();
@@ -774,7 +789,14 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
             </div>
             <div className="controls">
               {myTurnToAct && (
-                <Controls view={view} selectedCards={selectedCards} target={target} nameOf={nameOf} send={send} />
+                <Controls
+                  view={view}
+                  selectedCards={selectedCards}
+                  target={target}
+                  nameOf={nameOf}
+                  send={send}
+                  record={options.track ? profile.biggestHit : 0}
+                />
               )}
               {self.eliminated && pending.kind !== 'gameOver' && (
                 <>
@@ -883,7 +905,9 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
           placement={match.current.placement ?? view.players.length}
           players={view.players.length}
           winnerName={nameOf(pending.winner)}
+          nearMiss={nearMissLine(view, me, match.current.won, match.current.placement, nameOf)}
           onContinue={onExit}
+          onRematch={onRematch}
         />
       )}
       {pending.kind === 'gameOver' && !result && (
@@ -891,8 +915,13 @@ export function GameScreen({ client, onExit, options }: { client: GameClient; on
           <div className="comic-panel">
             <h2 className="big">{pending.winner === me ? 'Victory!' : `${nameOf(pending.winner)} wins!`}</h2>
             <p>{pending.winner === me ? 'Your crusade is complete.' : 'Your crusade ends here.'}</p>
-            <button type="button" className="btn primary" onClick={onExit}>
-              Play again
+            {onRematch && (
+              <button type="button" className="btn primary pulse" onClick={onRematch}>
+                Rematch
+              </button>
+            )}
+            <button type="button" className={`btn${onRematch ? ' ghost' : ' primary'}`} onClick={onExit}>
+              {onRematch ? 'Back to modes' : 'Play again'}
             </button>
           </div>
         </div>
@@ -1145,6 +1174,20 @@ function promptText(view: PlayerView, nameOf: NameOf, target: PlayerId | null): 
   }
 }
 
+/** A line on the results screen that makes the ending feel close, so one more game feels winnable. */
+function nearMissLine(view: PlayerView, me: PlayerId, won: boolean, placement: number | null, nameOf: NameOf): string | null {
+  const self = view.players.find((p) => p.id === me);
+  if (!self) return null;
+  if (won) {
+    if (self.hp > 0 && self.hp <= 10) return `Clutch! You survived on ${self.hp} HP.`;
+    return null;
+  }
+  const winner = view.winner ? view.players.find((p) => p.id === view.winner) : null;
+  if (winner && winner.hp > 0 && winner.hp <= 20) return `So close! ${nameOf(winner.id)} had only ${winner.hp} HP left.`;
+  if (placement === 2 && view.players.length > 2) return 'You made it to the final showdown. One more push next time!';
+  return null;
+}
+
 /** How hyped the attack button gets as the damage climbs. */
 function hype(dmg: number): { tier: string; label: string } {
   if (dmg >= 80) return { tier: 'ultra', label: 'ULTRA COMBO!' };
@@ -1159,8 +1202,10 @@ function Controls(props: {
   target: PlayerId | null;
   nameOf: NameOf;
   send: (a: Action) => void;
+  /** Your all-time biggest hit, to chase on the attack button (0 hides it). */
+  record: number;
 }) {
-  const { view, selectedCards, target, nameOf, send } = props;
+  const { view, selectedCards, target, nameOf, send, record } = props;
   const me = view.viewer;
   const p = view.pending;
   const draw = (
@@ -1221,11 +1266,18 @@ function Controls(props: {
               'One action card at a time'
             ) : (
               <>
-                {h.label && (
-                  <span className="hype-label" key={h.tier}>
-                    {h.label}
+                {record > 0 && dmg > record ? (
+                  <span className="hype-label record-label" key="record">
+                    NEW RECORD!
                   </span>
+                ) : (
+                  h.label && (
+                    <span className="hype-label" key={h.tier}>
+                      {h.label}
+                    </span>
+                  )
                 )}
+                {record > 0 && dmg >= record * 0.6 && dmg <= record && <span className="record-chip">Record {record}</span>}
                 Attack{t ? ` ${t}` : ''} ·{' '}
                 <span className="dmg-pop" key={dmg}>
                   {dmg}

@@ -19,6 +19,8 @@ type Screen = 'title' | 'menu' | 'profile' | 'stats' | 'setup' | 'game' | 'repla
 const BOT_NAMES = ['Sir Clank', 'Lady Vex', 'Brother Mox', 'The Pale Knight', 'Grizzlewick'];
 
 interface Live {
+  /** Changes every match, so a rematch remounts the game screen. */
+  id: number;
   host: GameHost;
   setup: MatchSetup;
   humans: PlayerId[];
@@ -31,6 +33,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('title');
   // Count screen changes so the wipe plays on every change but not on first load.
   const changes = useRef(0);
+  const matchId = useRef(0);
   const go = (next: Screen) => {
     changes.current++;
     setScreen(next);
@@ -39,8 +42,16 @@ export function App() {
   const start = (setup: MatchSetup) => {
     const state = createGame(setup.seats, setup.config);
     const host = new GameHost(state, { botDelayMs: 900, seats: setup.seats });
-    setLive({ host, setup, humans: setup.seats.filter((s) => s.controller === 'human').map((s) => s.id) });
+    setLive({ id: ++matchId.current, host, setup, humans: setup.seats.filter((s) => s.controller === 'human').map((s) => s.id) });
     go('game');
+  };
+
+  /** Same opponents and rules, fresh shuffle (the daily keeps its seed: same challenge, another try). */
+  const rematch = () => {
+    if (!live) return;
+    live.host.dispose();
+    const { setup } = live;
+    start(setup.mode === 'daily' ? setup : { ...setup, config: { ...setup.config, seed: (Date.now() >>> 0) ^ 0x5eed } });
   };
 
   const exitGame = () => {
@@ -87,7 +98,7 @@ export function App() {
           }}
         />
       )}
-      {screen === 'game' && live && <LiveGame live={live} onExit={exitGame} />}
+      {screen === 'game' && live && <LiveGame key={live.id} live={live} onExit={exitGame} onRematch={live.setup.mode === 'tutorial' ? undefined : rematch} />}
       {screen === 'replay' && replay && <ReplayView replay={replay} onExit={exitReplay} />}
       {changes.current > 0 && <div className="wipe" key={changes.current} aria-hidden="true" />}
     </>
@@ -95,7 +106,7 @@ export function App() {
 }
 
 /** Mode-specific scoring around the shared game screen, plus pass-and-play hand-offs. */
-function LiveGame({ live, onExit }: { live: Live; onExit: () => void }) {
+function LiveGame({ live, onExit, onRematch }: { live: Live; onExit: () => void; onRematch?: () => void }) {
   const { host, setup, humans } = live;
   const hotseat = humans.length > 1;
   const [viewer, setViewer] = useState<PlayerId>(humans[0]);
@@ -141,7 +152,7 @@ function LiveGame({ live, onExit }: { live: Live; onExit: () => void }) {
   const curtainName = curtain ? host.getState().players.find((p) => p.id === curtain)?.name : '';
   return (
     <>
-      <GameScreen client={client} onExit={onExit} options={options} />
+      <GameScreen client={client} onExit={onExit} onRematch={onRematch} options={options} />
       {curtain && (
         <div
           className="overlay hotseat-curtain"

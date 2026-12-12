@@ -116,7 +116,10 @@ export function MenuScreen({
           <LevelShield level={levelInfo(profile.xp).level} size={34} />
           <span>
             <b>{cast[0]}</b>
-            <small>{titleName(profile)} · Profile & achievements</small>
+            <small>
+              {titleName(profile)} · Profile & achievements
+              {profile.streak >= 2 && <span className="menu-streak"> · 🔥 {profile.streak} win streak</span>}
+            </small>
           </span>
         </button>
         <button

@@ -1,8 +1,9 @@
 /** Progression UI: achievement medallions, the level shield, the XP bar and the results panel. */
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CARD_INFO } from '../engine/cards';
 import { MissionList } from './Missions';
-import { levelInfo, ordinal, type Achievement, type Award } from '../progress/progression';
+import { levelInfo, ordinal, type Achievement, type Award, type Loot } from '../progress/progression';
+import { sfx } from './sound';
 
 const TIER_FILL: Record<Achievement['tier'], [string, string, string]> = {
   bronze: ['#f0b37a', '#b5651d', '#5e2f08'],
@@ -98,15 +99,19 @@ export function XpBar({ xp, animateFrom }: { xp: number; animateFrom?: number })
   );
 }
 
-/** Counts up from 0 to `to` for a satisfying tally. */
+/** Counts up to `to` for a satisfying tally: from 0 the first time, then from wherever it was. */
 function useCountUp(to: number, ms = 1200, delay = 0) {
   const [n, setN] = useState(0);
+  const at = useRef(0);
   useEffect(() => {
     let raf = 0;
-    const start = performance.now() + delay;
+    const from = at.current;
+    const start = performance.now() + (from === 0 ? delay : 0);
     const step = (now: number) => {
       const t = Math.min(1, Math.max(0, (now - start) / ms));
-      setN(Math.round(to * (1 - Math.pow(1 - t, 3))));
+      const v = Math.round(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+      at.current = v;
+      setN(v);
       if (t < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -121,24 +126,50 @@ export function Results({
   placement,
   players,
   winnerName,
+  nearMiss,
   onContinue,
+  onRematch,
 }: {
   award: Award;
   placement: number;
   players: number;
   winnerName: string;
+  /** A "so close" or "clutch" line about how the match ended. */
+  nearMiss?: string | null;
   onContinue: () => void;
+  /** Play the same setup again straight away. */
+  onRematch?: () => void;
 }) {
-  const total = useCountUp(award.total, 1300, 300 + award.lines.length * 120);
+  const [opened, setOpened] = useState(false);
+  const lootXp = award.loot && !opened ? award.loot.xp : 0;
+  const total = useCountUp(award.total - lootXp, 1300, 300 + award.lines.length * 120);
   const leveled = award.levelAfter > award.levelBefore;
   const won = placement === 1;
+  const streakLost = !won && award.streakBefore >= 2;
+
+  // Level-up fanfare once the XP bar has filled.
+  useEffect(() => {
+    if (!leveled) return;
+    const t = setTimeout(sfx.levelUp, 1400);
+    return () => clearTimeout(t);
+  }, [leveled]);
   return (
     <div className={`overlay results-overlay${won ? ' won' : ' lost'}`}>
       <div className="comic-panel results">
         <div className="results-head">
           <span className="results-place">{won ? 'Victory!' : `${ordinal(placement)} of ${players}`}</span>
           {!won && <span className="results-sub">{winnerName} wins the crusade</span>}
+          {nearMiss && <span className={`near-miss${won ? ' clutch' : ''}`}>{nearMiss}</span>}
+          {won && award.streak >= 2 && (
+            <span className="streak-flame" key={award.streak}>
+              🔥 {award.streak} wins in a row{award.streak === award.bestStreak && award.streak > 2 ? ' · best ever!' : ''}
+            </span>
+          )}
+          {streakLost && <span className="streak-lost">Your {award.streakBefore}-win streak ended. Win the next one to start a new one.</span>}
+          {award.newBestHit && <span className="best-hit">New personal best hit!</span>}
         </div>
+
+        {award.loot && <LootChest loot={award.loot} opened={opened} onOpen={() => setOpened(true)} />}
 
         <ol className="xp-lines">
           {award.lines.map((l, i) => (
@@ -154,7 +185,9 @@ export function Results({
         </div>
 
         <div className="results-level">
-          <LevelShield level={award.levelAfter} size={58} />
+          <span className={leveled ? 'shield-leveled' : undefined}>
+            <LevelShield level={award.levelAfter} size={58} />
+          </span>
           <div className="results-level-bar">
             {leveled && (
               <span className="level-up">
@@ -230,10 +263,56 @@ export function Results({
           </div>
         )}
 
-        <button type="button" className="btn primary" onClick={onContinue}>
-          Continue
-        </button>
+        <div className="results-actions">
+          {onRematch && (
+            <button type="button" className="btn primary pulse" onClick={onRematch}>
+              {won ? 'Rematch' : 'Run it back'}
+            </button>
+          )}
+          <button type="button" className={`btn${onRematch ? ' ghost' : ' primary'}`} onClick={onContinue}>
+            Continue
+          </button>
+        </div>
       </div>
+    </div>
+  );
+}
+
+const LOOT_NAME: Record<Loot['rarity'], string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
+
+/** The victory chest: tap it, it rattles, bursts open and shows what was inside. */
+function LootChest({ loot, opened, onOpen }: { loot: Loot; opened: boolean; onOpen: () => void }) {
+  const [shaking, setShaking] = useState(false);
+  const open = () => {
+    if (opened || shaking) return;
+    setShaking(true);
+    sfx.chestShake();
+    setTimeout(() => {
+      setShaking(false);
+      onOpen();
+      sfx.chestOpen(loot.rarity);
+    }, 700);
+  };
+  return (
+    <div className="results-section loot">
+      <button
+        type="button"
+        className={`loot-chest r-${loot.rarity}${shaking ? ' shaking' : ''}${opened ? ' opened' : ''}`}
+        onClick={open}
+        disabled={opened}
+        aria-label={opened ? `${LOOT_NAME[loot.rarity]} chest: +${loot.xp} XP` : 'Open your victory chest'}
+      >
+        <span className="loot-icon" aria-hidden="true">
+          {opened ? '✦' : '🎁'}
+        </span>
+        {opened ? (
+          <span className="loot-reveal">
+            <b>{LOOT_NAME[loot.rarity]}!</b> +{loot.xp} XP
+          </span>
+        ) : (
+          <span className="loot-reveal">Victory chest · tap to open</span>
+        )}
+      </button>
     </div>
   );
 }

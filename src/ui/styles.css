@@ -3926,6 +3926,189 @@ summary:focus-visible {
   border-radius: 999px;
 }
 
+/* Retention: streaks, near misses, records, chest, rematch */
+.near-miss,
+.streak-flame,
+.streak-lost,
+.best-hit {
+  margin-top: 6px;
+  padding: 0.15em 0.8em;
+  font-weight: 900;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  animation: pop-in 0.45s var(--spring) 0.6s both;
+}
+.near-miss {
+  color: var(--paper);
+  background: #b0001a;
+  rotate: -1.5deg;
+}
+.near-miss.clutch {
+  color: var(--ink);
+  background: var(--gold);
+}
+.streak-flame {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.3rem;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  background: linear-gradient(180deg, #ffe066, #ff8a00);
+  animation:
+    pop-in 0.45s var(--spring) 0.6s both,
+    victory 1.2s ease-in-out 1.2s infinite;
+}
+.streak-lost {
+  font-size: 0.85rem;
+  color: #555;
+  background: #eee;
+}
+.best-hit {
+  color: var(--ink);
+  background: #9dffb0;
+  rotate: 1.5deg;
+}
+.results-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.loot-chest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 900;
+  color: var(--ink);
+  background: #fff6dc;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  cursor: pointer;
+  animation: rise-in 0.4s var(--spring) 0.4s both;
+}
+.loot-chest:not(:disabled):hover {
+  transform: translateY(-2px) scale(1.02);
+}
+.loot-icon {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+.loot-chest:not(.opened) .loot-icon {
+  animation: chest-idle 1.6s ease-in-out infinite;
+}
+.loot-chest.shaking .loot-icon {
+  animation: chest-shake 0.12s linear infinite;
+}
+.loot-chest.opened {
+  cursor: default;
+  animation: chest-burst 0.5s var(--spring);
+}
+.loot-chest.opened .loot-reveal b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+}
+.loot-chest.opened.r-common {
+  background: #f1f1f1;
+}
+.loot-chest.opened.r-rare {
+  background: #d8ecff;
+  box-shadow: 0 0 0 3px #3fa9f5;
+}
+.loot-chest.opened.r-epic {
+  background: #ecdcff;
+  box-shadow: 0 0 1.2em 0.2em rgba(122, 63, 208, 0.6);
+}
+.loot-chest.opened.r-legendary {
+  background: linear-gradient(110deg, #fff1a8 30%, #fff 48%, #ffd21f 62%) 0 0 / 260% 100%;
+  box-shadow: 0 0 1.6em 0.4em rgba(255, 210, 31, 0.85);
+  animation:
+    chest-burst 0.5s var(--spring),
+    shimmer 1.4s linear infinite;
+}
+@keyframes chest-idle {
+  0%,
+  70%,
+  100% {
+    rotate: 0deg;
+  }
+  78% {
+    rotate: -10deg;
+  }
+  86% {
+    rotate: 10deg;
+  }
+  94% {
+    rotate: -5deg;
+  }
+}
+@keyframes chest-shake {
+  0% {
+    translate: -2px 0;
+    rotate: -8deg;
+  }
+  50% {
+    translate: 2px -1px;
+    rotate: 8deg;
+  }
+  100% {
+    translate: -2px 0;
+    rotate: -8deg;
+  }
+}
+@keyframes chest-burst {
+  0% {
+    scale: 0.85;
+  }
+  60% {
+    scale: 1.06;
+  }
+  100% {
+    scale: 1;
+  }
+}
+.shield-leveled {
+  display: inline-block;
+  animation: shield-level 0.7s var(--spring) 1.4s both;
+  filter: drop-shadow(0 0 0.5em rgba(255, 210, 31, 0.9));
+}
+@keyframes shield-level {
+  0% {
+    scale: 1;
+    rotate: 0deg;
+  }
+  40% {
+    scale: 1.45;
+    rotate: -12deg;
+  }
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+.record-label {
+  background: #9dffb0;
+}
+.record-chip {
+  position: absolute;
+  right: -0.4em;
+  bottom: -0.9em;
+  padding: 0.05em 0.45em 0;
+  font-size: 0.6em;
+  white-space: nowrap;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 6px;
+  rotate: 3deg;
+}
+.menu-streak {
+  color: #ffb347;
+}
+
 /* Mid-game achievement toasts */
 .ach-toasts {
   position: fixed;
