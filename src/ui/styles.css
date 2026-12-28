@@ -50,6 +50,16 @@ body {
   color: var(--paper);
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Taps act at once: no double-tap zoom wait, no grey flash on iOS/Android. */
+button,
+[role='button'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 button {
   font: inherit;
   color: inherit;
@@ -72,7 +82,7 @@ summary:focus-visible {
   isolation: isolate;
   min-height: 100%;
   overflow-x: hidden;
-  padding-block: 10px 16px;
+  padding-block: max(10px, env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-bottom, 0px));
   padding-left: var(--gutter-l);
   padding-right: var(--gutter-r);
   background: radial-gradient(
@@ -169,10 +179,12 @@ summary:focus-visible {
   box-shadow: 0 4px 0 var(--ink);
   transition: transform 0.12s var(--spring), box-shadow 0.08s ease, filter 0.15s ease;
 }
-.btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 6px 0 var(--ink);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 6px 0 var(--ink);
+  }
 }
 .btn:active:not(:disabled) {
   transform: translateY(3px) scale(0.97);
@@ -343,8 +355,10 @@ summary:focus-visible {
   box-shadow: 0 3px 0 var(--ink);
   transition: transform 0.12s var(--spring);
 }
-.segmented button:hover {
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .segmented button:hover {
+    transform: translateY(-2px);
+  }
 }
 .segmented button.on {
   color: var(--paper);
@@ -393,6 +407,9 @@ summary:focus-visible {
 /* ---------- Game layout ---------- */
 .arena.game {
   display: grid;
+  /* minmax(0, 1fr) keeps the column at the screen width: with a bare auto column,
+     the widest row (the HUD buttons on a phone) stretched the whole board off-screen. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto 1fr;
   gap: 6px;
 }
@@ -549,11 +566,15 @@ summary:focus-visible {
 .seat.active .seat-shadow {
   animation-duration: 0.9s;
 }
-.seat:not(:disabled):hover .portrait-wrap {
-  transform: rotate(0deg) scale(1.08);
+@media (hover: hover) {
+  .seat:not(:disabled):hover .portrait-wrap {
+    transform: rotate(0deg) scale(1.08);
+  }
 }
-.seat:not(:disabled):hover {
-  filter: drop-shadow(0 0 12px rgba(255, 210, 31, 0.6));
+@media (hover: hover) {
+  .seat:not(:disabled):hover {
+    filter: drop-shadow(0 0 12px rgba(255, 210, 31, 0.6));
+  }
 }
 .seat.targeted .nameplate {
   background: linear-gradient(90deg, #a5000f, #ff3b3b 60%, rgba(255, 59, 59, 0));
@@ -791,9 +812,11 @@ summary:focus-visible {
 .deck.can-draw {
   filter: drop-shadow(0 0 14px rgba(255, 210, 31, 0.9));
 }
-.deck.can-draw:hover .deck-layer:last-child {
-  animation: none;
-  translate: -50% calc(-50% - var(--k) * 4px - 14px);
+@media (hover: hover) {
+  .deck.can-draw:hover .deck-layer:last-child {
+    animation: none;
+    translate: -50% calc(-50% - var(--k) * 4px - 14px);
+  }
 }
 .pile-count {
   position: absolute;
@@ -1007,8 +1030,10 @@ summary:focus-visible {
   transition: opacity 0.2s ease;
   pointer-events: none;
 }
-.card:not(:disabled):hover::after {
-  opacity: 1;
+@media (hover: hover) {
+  .card:not(:disabled):hover::after {
+    opacity: 1;
+  }
 }
 .card:disabled {
   cursor: default;
@@ -1083,20 +1108,31 @@ summary:focus-visible {
 .card:has(.card-label) .card-corner.br {
   display: none;
 }
-.card:not(:disabled):hover {
-  --lift: -0.7em;
-  box-shadow:
-    0 0.22em 0 rgba(0, 0, 0, 0.5),
-    0 1.2em 1.6em rgba(0, 0, 0, 0.45);
+@media (hover: hover) {
+  .card:not(:disabled):hover {
+    --lift: -0.7em;
+    box-shadow:
+      0 0.22em 0 rgba(0, 0, 0, 0.5),
+      0 1.2em 1.6em rgba(0, 0, 0, 0.45);
+  }
 }
-.card.selected,
-.card.selected:hover {
+.card.selected {
   --lift: -1.5em;
   box-shadow:
     0 0 0 0.22em var(--gold),
     0 0 1.4em 0.4em rgba(255, 210, 31, 0.75),
     0 1.4em 1.4em rgba(0, 0, 0, 0.45);
   animation: select-pop 0.35s var(--spring);
+}
+@media (hover: hover) {
+  .card.selected:hover {
+    --lift: -1.5em;
+    box-shadow:
+      0 0 0 0.22em var(--gold),
+      0 0 1.4em 0.4em rgba(255, 210, 31, 0.75),
+      0 1.4em 1.4em rgba(0, 0, 0, 0.45);
+    animation: select-pop 0.35s var(--spring);
+  }
 }
 .card.selected::after {
   opacity: 1;
@@ -1425,6 +1461,9 @@ summary:focus-visible {
   place-items: center;
   padding: 16px var(--gutter-r) 16px var(--gutter-l);
   background: rgba(30, 0, 3, 0.72);
+  /* tall panels (results, discard picks) scroll on short phone screens */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .overlay.won {
   background: radial-gradient(ellipse at center, rgba(255, 210, 31, 0.35), rgba(30, 0, 3, 0.75) 70%);
@@ -1837,6 +1876,33 @@ summary:focus-visible {
 
 /* ---------- Phones ---------- */
 @media (max-width: 640px) {
+  /* Phone HUD: logo and turn ribbon on one line, the six buttons in a compact row under them. */
+  .hud {
+    gap: 6px 10px;
+  }
+  .hud-actions {
+    /* one row that scrolls sideways on the narrowest phones instead of wrapping */
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    gap: 5px;
+    margin-left: 0;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .hud-actions::-webkit-scrollbar {
+    display: none;
+  }
+  .hud-actions .btn {
+    flex: none;
+  }
+  .hud-actions .btn {
+    font-size: 0.8rem;
+    padding: 0.35em 0.38em 0.3em;
+    min-height: 36px;
+    white-space: nowrap;
+  }
   .stage {
     --rx: 37%;
     --ry: 39%;
@@ -1956,6 +2022,18 @@ summary:focus-visible {
   }
   .controls .btn.attack {
     font-size: 1.25rem;
+  }
+  /* the four answers to an incoming attack fit on one row, so your hand stays on screen */
+  .controls .btn {
+    padding: 0.4em 0.65em 0.35em;
+  }
+  .controls .btn.defend,
+  .controls .btn.ghost {
+    font-size: 0.92rem;
+    padding-inline: 0.5em;
+  }
+  .controls .hint {
+    font-size: 0.75rem;
   }
   .logo.small {
     font-size: 1.5rem;
@@ -2130,9 +2208,11 @@ summary:focus-visible {
   box-shadow: 0 7px 0 var(--ink);
   animation: play-pulse 1.4s ease-in-out infinite;
 }
-.btn.play-btn:hover:not(:disabled) {
-  transform: translateY(-3px) scale(1.07);
-  box-shadow: 0 10px 0 var(--ink);
+@media (hover: hover) {
+  .btn.play-btn:hover:not(:disabled) {
+    transform: translateY(-3px) scale(1.07);
+    box-shadow: 0 10px 0 var(--ink);
+  }
 }
 .title-row {
   display: flex;
@@ -3595,8 +3675,10 @@ summary:focus-visible {
   box-shadow: 0 4px 0 var(--ink);
   transition: transform 0.12s var(--spring);
 }
-.menu-profile:hover {
-  transform: translateY(-2px) scale(1.03);
+@media (hover: hover) {
+  .menu-profile:hover {
+    transform: translateY(-2px) scale(1.03);
+  }
 }
 .menu-profile span {
   display: grid;
@@ -3761,9 +3843,11 @@ summary:focus-visible {
   padding: 8px 12px 6px;
   min-width: 84px;
 }
-.cosmetic-chip:hover:not(.locked),
-.cosmetic-swatch:hover:not(.locked) {
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .cosmetic-chip:hover:not(.locked),
+  .cosmetic-swatch:hover:not(.locked) {
+    transform: translateY(-2px);
+  }
 }
 .cosmetic-chip.on,
 .cosmetic-swatch.on {
@@ -3796,7 +3880,9 @@ summary:focus-visible {
 .results-overlay .comic-panel.results {
   width: min(100%, 560px);
   max-height: 92vh;
+  max-height: 92dvh;
   overflow: auto;
+  overscroll-behavior: contain;
   justify-items: stretch;
   text-align: left;
   gap: 12px;
@@ -3989,8 +4075,10 @@ summary:focus-visible {
   cursor: pointer;
   animation: rise-in 0.4s var(--spring) 0.4s both;
 }
-.loot-chest:not(:disabled):hover {
-  transform: translateY(-2px) scale(1.02);
+@media (hover: hover) {
+  .loot-chest:not(:disabled):hover {
+    transform: translateY(-2px) scale(1.02);
+  }
 }
 .loot-icon {
   font-size: 2.2rem;
@@ -4380,8 +4468,10 @@ summary:focus-visible {
   border-radius: 12px;
   box-shadow: 0 3px 0 var(--ink);
 }
-.chapter:hover:not(:disabled) {
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .chapter:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
 }
 .chapter-face,
 .intro-face {
@@ -4998,8 +5088,10 @@ summary:focus-visible {
   box-shadow: 0 4px 0 var(--ink);
   transition: transform 0.12s var(--spring);
 }
-.menu-missions:hover {
-  transform: translateY(-2px) scale(1.03);
+@media (hover: hover) {
+  .menu-missions:hover {
+    transform: translateY(-2px) scale(1.03);
+  }
 }
 .menu-missions > span:last-child {
   display: grid;
@@ -5212,10 +5304,171 @@ summary:focus-visible {
   cursor: pointer;
   transition: transform 0.15s var(--spring);
 }
-.mission-reroll:hover {
-  transform: rotate(-20deg) scale(1.12);
+@media (hover: hover) {
+  .mission-reroll:hover {
+    transform: rotate(-20deg) scale(1.12);
+  }
 }
 .mission-reroll:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
+}
+
+/* ---------- Short phone screens ----------
+   Squeeze the table and your own panel so the table, the prompt, your buttons
+   and your hand all fit on one screen without scrolling. */
+@media (max-width: 640px) and (max-height: 760px) {
+  .stage {
+    height: clamp(250px, 40vh, 300px);
+  }
+  .seat .portrait-wrap {
+    width: 46px;
+  }
+  .seat-shadow {
+    top: 44px;
+  }
+  .me .portrait-wrap {
+    width: 48px;
+  }
+  .me .level-chip {
+    display: none;
+  }
+  .controls {
+    padding-top: 6px;
+  }
+  .hand {
+    padding-top: 14px;
+    min-height: calc(var(--cw) * 1.42 + 18px);
+  }
+}
+
+/* ---------- Phones held sideways ----------
+   The screen is wide but short, so the table takes the left half and the
+   prompt, your panel, your buttons and your hand stack up on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .arena.game {
+    padding-block: max(4px, env(safe-area-inset-top, 0px)) max(4px, env(safe-area-inset-bottom, 0px));
+    gap: 2px;
+  }
+  .hud {
+    gap: 6px 10px;
+  }
+  .logo.small {
+    font-size: 1.3rem;
+  }
+  .turn-ribbon {
+    font-size: 0.95rem;
+  }
+  .hud-actions {
+    gap: 5px;
+  }
+  .hud-actions .btn {
+    font-size: 0.8rem;
+    padding: 0.3em 0.5em 0.25em;
+    min-height: 32px;
+    white-space: nowrap;
+  }
+  .ticker {
+    font-size: 0.75rem;
+    padding: 0.2em 0.8em;
+  }
+  .board {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    column-gap: 10px;
+  }
+  .stage {
+    --rx: 40%;
+    --ry: 38%;
+    grid-row: 1 / span 2;
+    width: 100%;
+    height: max(230px, calc(100dvh - 78px));
+    margin-top: 0;
+  }
+  .table {
+    width: 80%;
+    height: 54%;
+  }
+  .fan {
+    display: none;
+  }
+  .seat {
+    width: 82px;
+  }
+  .seat .nameplate {
+    font-size: 0.8rem;
+    line-height: 1;
+    white-space: normal;
+    text-align: center;
+  }
+  .seat .portrait-wrap {
+    width: 46px;
+    border-width: 3px;
+  }
+  .seat-shadow {
+    top: 44px;
+    width: 56px;
+    height: 12px;
+  }
+  .seat .count-badge {
+    right: -12px;
+    font-size: 0.9rem;
+    border-width: 2px;
+  }
+  .seat .hp {
+    height: 11px;
+    max-width: 76px;
+  }
+  .seat .hp-text {
+    font-size: 0.65rem;
+  }
+  .piles {
+    gap: 20px;
+  }
+  .piles .card {
+    --cw: 46px !important;
+  }
+  .deck {
+    width: 54px;
+    height: 54px;
+  }
+  .discard {
+    width: 66px;
+    height: 54px;
+  }
+  .caption {
+    grid-column: 2;
+    align-self: end;
+    font-size: 0.8rem;
+    padding: 0.35em 0.9em;
+  }
+  .player {
+    grid-column: 2;
+    align-self: start;
+  }
+  .me {
+    gap: 8px;
+  }
+  .me .portrait-wrap {
+    width: 46px;
+  }
+  .me .level-chip {
+    display: none;
+  }
+  .controls {
+    justify-content: center;
+    margin-left: 0;
+    width: 100%;
+    padding-top: 2px;
+    gap: 6px;
+  }
+  .controls .btn {
+    font-size: 0.95rem;
+  }
+  .hand {
+    --cw: clamp(46px, 7vw, 62px);
+    padding-top: 14px;
+    min-height: calc(var(--cw) * 1.42 + 18px);
+  }
 }
