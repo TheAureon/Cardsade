@@ -128,7 +128,7 @@ export function tutorialMatch(name: string): MatchSetup {
           { kind: 'fire', value: 0 },
         ],
       }),
-      bot(1, { name: 'Sir Clank (trainer)', hp: 45, startCards: [{ kind: 'number', value: 3 }, { kind: 'number', value: 2 }] }),
+      bot(1, { hp: 45, startCards: [{ kind: 'number', value: 3 }, { kind: 'number', value: 2 }] }),
     ],
     config: { seed: 7, elements: true, ultimates: false, wildEvents: false },
     track: false,

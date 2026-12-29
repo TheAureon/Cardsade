@@ -103,7 +103,7 @@ Pick a mode from **Play**:
 - **Daily challenge:** a seeded match that is the same for everyone that day, scored on result, HP left, speed and damage. Your first run each day pays +75 XP.
 - **Boss battles:** you and two allies against a 320 HP boss with 10 cards, who goes into a rage every third turn.
 - **Pass & Play:** 2–4 people on one device, plus bots. A curtain hides the screen between turns so no one sees another hand.
-- **Tutorial:** a short coached match against a training dummy.
+- **Tutorial:** a 2-minute guided fight against Sir Clank, one idea per step: a welcome card with the goal, then numbers, multipliers, attacking, drawing, Reverse and elements. Each step spotlights the one card or button to tap and locks the rest, so you can't get lost, and a progress bar shows how far you are. Sir Clank follows a fixed script in the tutorial (he always attacks with his numbers and never defends), so every step happens the same way each time. It ends with a recap of what you learned. New players land on the Tutorial tab, and Quick Battle offers it until you've played once. `src/ui/tutorial.ts` holds the steps.
 
 ## Extra mechanics
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createGame, getPending } from '../engine/engine';
 import type { PlayerId } from '../engine/types';
+import { trainerBot } from '../engine/bot';
 import { GameHost } from '../host/GameHost';
 import { ReplayHost } from '../host/ReplayHost';
 import { GameScreen, type ScreenOptions } from './GameScreen';
@@ -41,7 +42,7 @@ export function App() {
 
   const start = (setup: MatchSetup) => {
     const state = createGame(setup.seats, setup.config);
-    const host = new GameHost(state, { botDelayMs: 900, seats: setup.seats });
+    const host = new GameHost(state, { botDelayMs: 900, seats: setup.seats, decide: setup.mode === 'tutorial' ? trainerBot : undefined });
     setLive({ id: ++matchId.current, host, setup, humans: setup.seats.filter((s) => s.controller === 'human').map((s) => s.id) });
     go('game');
   };
@@ -51,7 +52,7 @@ export function App() {
     if (!live) return;
     live.host.dispose();
     const { setup } = live;
-    start(setup.mode === 'daily' ? setup : { ...setup, config: { ...setup.config, seed: (Date.now() >>> 0) ^ 0x5eed } });
+    start(setup.mode === 'daily' || setup.mode === 'tutorial' ? setup : { ...setup, config: { ...setup.config, seed: (Date.now() >>> 0) ^ 0x5eed } });
   };
 
   const exitGame = () => {
@@ -98,7 +99,7 @@ export function App() {
           }}
         />
       )}
-      {screen === 'game' && live && <LiveGame key={live.id} live={live} onExit={exitGame} onRematch={live.setup.mode === 'tutorial' ? undefined : rematch} />}
+      {screen === 'game' && live && <LiveGame key={live.id} live={live} onExit={exitGame} onRematch={rematch} />}
       {screen === 'replay' && replay && <ReplayView replay={replay} onExit={exitReplay} />}
       {changes.current > 0 && <div className="wipe" key={changes.current} aria-hidden="true" />}
     </>

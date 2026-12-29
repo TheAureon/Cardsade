@@ -127,3 +127,30 @@ function respond(view: PlayerView, packet: Packet, random: () => number): Action
   if (skip && (lethal || threat >= 6)) return use(skip);
   return pass;
 }
+
+/**
+ * The tutorial's sparring partner: fully predictable so the lesson can count
+ * on what happens. It always attacks with its numbers (no tricks, no
+ * multipliers, no action cards), never defends, and draws after attacking.
+ */
+export function trainerBot(view: PlayerView): Action {
+  const me = view.viewer;
+  const pending = view.pending;
+  switch (pending.kind) {
+    case 'response':
+      return { type: 'pass', player: me };
+    case 'post':
+      return { type: 'draw', player: me };
+    case 'choose': {
+      const card = (view.revealedHand ?? [])[0];
+      return { type: 'chooseDiscard', player: me, cardId: card.id };
+    }
+    case 'main': {
+      const target = view.players.find((p) => p.id !== me && !p.eliminated)!;
+      const numbers = view.hand.filter((c) => c.kind === 'number').sort((a, b) => a.value - b.value).slice(0, 2);
+      return { type: 'attack', player: me, target: target.id, cardIds: numbers.map((c) => c.id) };
+    }
+    case 'gameOver':
+      throw new Error('Game is over');
+  }
+}

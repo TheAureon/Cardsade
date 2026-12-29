@@ -67,9 +67,11 @@ export function ModeSelect({
   onStart: (setup: MatchSetup) => void;
   onBack: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>('quick');
-  const [chapter, setChapter] = useState<number | null>(null);
   const profile = useSyncExternalStore(subscribeProfile, getProfile);
+  // Brand-new players land on the tutorial.
+  const newcomer = !profile.tutorialDone && profile.games === 0;
+  const [tab, setTab] = useState<Tab>(() => (newcomer ? 'tutorial' : 'quick'));
+  const [chapter, setChapter] = useState<number | null>(null);
   const name = settings.name.trim() || 'Crusader';
   const set = (patch: Partial<SetupState>) => onChange({ ...settings, ...patch });
   const go = (setup: MatchSetup) => {
@@ -127,6 +129,16 @@ export function ModeSelect({
 
         {tab === 'quick' && (
           <>
+            {newcomer && (
+              <div className="newcomer-nudge">
+                <span>
+                  <b>New here?</b> The 2-minute tutorial walks you through your first fight.
+                </span>
+                <button type="button" className="btn primary" onClick={() => go(tutorialMatch(name))}>
+                  Start tutorial
+                </button>
+              </div>
+            )}
             <Segmented label="Opponents" values={[1, 2, 3, 4, 5]} value={settings.opponents} onPick={(n) => set({ opponents: n })} />
             <Segmented label="Cards per draw" values={[1, 2, 3]} value={settings.drawCount} onPick={(n) => set({ drawCount: n })} />
             <RuleToggles rules={settings.rules} onChange={(rules) => set({ rules })} />
@@ -264,7 +276,10 @@ export function ModeSelect({
 
         {tab === 'tutorial' && (
           <>
-            <p>A short match against Sir Clank with a coach beside you: targeting, building an attack, elements, reversing an attack and drawing.</p>
+            <p>
+              A 2-minute guided fight against Sir Clank. The coach shows you one thing at a time: how damage adds up, attacking, drawing,
+              sending an attack back and using elements.
+            </p>
             <button type="button" className="btn primary big" onClick={() => go(tutorialMatch(name))}>
               Start the tutorial
             </button>

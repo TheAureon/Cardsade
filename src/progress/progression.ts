@@ -186,6 +186,8 @@ export interface Profile {
   /** Wins in a row right now, and the best run ever. */
   streak: number;
   bestStreak: number;
+  /** Finished the tutorial at least once. */
+  tutorialDone: boolean;
 }
 
 export function newProfile(): Profile {
@@ -210,6 +212,7 @@ export function newProfile(): Profile {
     missions: null,
     streak: 0,
     bestStreak: 0,
+    tutorialDone: false,
   };
 }
 

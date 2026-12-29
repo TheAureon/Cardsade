@@ -40,7 +40,8 @@ import { AchievementToast, Results } from './Progress';
 import type { Recording } from '../host/GameHost';
 import type { ModeId } from './modes';
 import { saveReplay } from './replays';
-import { Coach } from './Coach';
+import { Coach, Graduation } from './Coach';
+import { advance, gates, type Ctl, type LessonCtx } from './tutorial';
 
 /** How this match is played and scored. */
 export interface ScreenOptions {
@@ -133,6 +134,21 @@ export function GameScreen({
 
   const hand = useMemo(() => sortHand(view.hand), [view.hand]);
   const selectedCards = hand.filter((c) => selected.includes(c.id));
+
+  // ---------- Tutorial: a step-by-step lesson that points at, and unlocks, one thing at a time ----------
+  const [lessonStep, setLessonStep] = useState(0);
+  const lessonLog = useRef(0);
+  const rivalSeat = opponents[0];
+  const lessonCtx: LessonCtx | null = options.tutorial && rivalSeat ? { view, selected: selectedCards, me, rival: rivalSeat.id, rivalName: rivalSeat.name } : null;
+  useEffect(() => {
+    if (!lessonCtx) return;
+    const events = view.log.filter((e) => e.id > lessonLog.current && e.fx).map((e) => e.fx!);
+    lessonLog.current = view.log.at(-1)?.id ?? lessonLog.current;
+    setLessonStep((i) => advance(i, lessonCtx, events));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, selected]);
+  const lessonGate = lessonCtx ? gates(lessonStep, lessonCtx) : {};
+  const ctlAllowed = (ctl: Ctl) => !lessonGate.ctls || lessonGate.ctls.includes(ctl);
   const toggle = (id: string) => {
     const on = selected.includes(id);
     if (on) sfx.deselect();
@@ -142,6 +158,7 @@ export function GameScreen({
 
   const selectable = (c: Card): boolean => {
     if (!myTurnToAct) return false;
+    if (lessonGate.cards && !lessonGate.cards(c) && !selected.includes(c.id)) return false;
     if (pending.kind === 'main') return isAttackCard(c) || INITIATOR_KINDS.includes(c.kind);
     if (pending.kind === 'response') return pending.packet.kind === 'attack' && c.kind === 'multiplier';
     return false;
@@ -644,7 +661,7 @@ export function GameScreen({
   };
 
   const latest = view.log[view.log.length - 1];
-  const canDraw = myTurnToAct && (pending.kind === 'main' || pending.kind === 'post');
+  const canDraw = myTurnToAct && (pending.kind === 'main' || pending.kind === 'post') && ctlAllowed('draw');
 
   return (
     <div className="arena game" ref={arenaRef} onPointerMove={onPointerMove} onPointerDown={unlockAudio}>
@@ -796,6 +813,7 @@ export function GameScreen({
                   nameOf={nameOf}
                   send={send}
                   record={options.track ? profile.biggestHit : 0}
+                  allow={ctlAllowed}
                 />
               )}
               {self.eliminated && pending.kind !== 'gameOver' && (
@@ -815,6 +833,8 @@ export function GameScreen({
               <div
                 key={c.id}
                 className={`hand-slot${fresh.has(c.id) ? ' fresh' : ''}`}
+                data-card={c.kind}
+                data-value={c.value}
                 style={{ '--i': i, '--deal': `${(i % 4) * 70}ms` } as CSSProperties}
               >
                 <CardView
@@ -844,7 +864,9 @@ export function GameScreen({
         </div>
       )}
 
-      {options.tutorial && <Coach view={view} target={target} selected={selectedCards} />}
+      {lessonCtx && pending.kind !== 'gameOver' && !scenes[0] && (
+        <Coach step={lessonStep} ctx={lessonCtx} onNext={() => setLessonStep((i) => advance(i + 1, lessonCtx))} onSkip={onExit} />
+      )}
 
       {scenes[0] && (
         <Cutscene
@@ -910,7 +932,8 @@ export function GameScreen({
           onRematch={onRematch}
         />
       )}
-      {pending.kind === 'gameOver' && !result && (
+      {pending.kind === 'gameOver' && options.tutorial && !scenes[0] && <Graduation won={pending.winner === me} onDone={onExit} onAgain={onRematch} />}
+      {pending.kind === 'gameOver' && !result && !options.tutorial && (
         <div className={`overlay${pending.winner === me ? ' won' : ' lost'}`}>
           <div className="comic-panel">
             <h2 className="big">{pending.winner === me ? 'Victory!' : `${nameOf(pending.winner)} wins!`}</h2>
@@ -1204,17 +1227,26 @@ function Controls(props: {
   send: (a: Action) => void;
   /** Your all-time biggest hit, to chase on the attack button (0 hides it). */
   record: number;
+  /** Tutorial locks: buttons not allowed right now are disabled. */
+  allow?: (ctl: Ctl) => boolean;
 }) {
   const { view, selectedCards, target, nameOf, send, record } = props;
+  const ok = props.allow ?? (() => true);
   const me = view.viewer;
   const p = view.pending;
   const draw = (
-    <button type="button" className={`btn${p.kind === 'post' ? ' primary pulse' : ''}`} onClick={() => send({ type: 'draw', player: me })}>
+    <button
+      type="button"
+      data-ctl="draw"
+      disabled={!ok('draw')}
+      className={`btn${p.kind === 'post' ? ' primary pulse' : ''}`}
+      onClick={() => send({ type: 'draw', player: me })}
+    >
       Draw {view.config.drawCount}
     </button>
   );
   const end = (
-    <button type="button" className="btn ghost" onClick={() => send({ type: 'endTurn', player: me })}>
+    <button type="button" data-ctl="end" disabled={!ok('end')} className="btn ghost" onClick={() => send({ type: 'endTurn', player: me })}>
       End turn
     </button>
   );
@@ -1237,7 +1269,8 @@ function Controls(props: {
           <button
             type="button"
             className="btn ult-btn"
-            disabled={ult.targeted && !target}
+            data-ctl="ult"
+            disabled={(ult.targeted && !target) || !ok('ult')}
             title={ult.description}
             onClick={() => send({ type: 'ultimate', player: me, target: ult.targeted ? target! : undefined })}
           >
@@ -1249,7 +1282,8 @@ function Controls(props: {
           <button
             type="button"
             className="btn primary ready"
-            disabled={!target}
+            data-ctl="action"
+            disabled={!target || !ok('action')}
             onClick={() => send({ type: 'playAction', player: me, cardId: actionCards[0].id, target: target! })}
           >
             Play {cardLabel(actionCards[0])}
@@ -1259,7 +1293,8 @@ function Controls(props: {
           <button
             type="button"
             className={`btn attack${target && actionCards.length === 0 ? ' ready' : ''}${h.tier ? ` hype-${h.tier}` : ''}`}
-            disabled={!target || actionCards.length > 0}
+            data-ctl="attack"
+            disabled={!target || actionCards.length > 0 || !ok('attack')}
             onClick={() => send({ type: 'attack', player: me, target: target!, cardIds: attackCards.map((c) => c.id) })}
           >
             {actionCards.length > 0 ? (
@@ -1313,10 +1348,10 @@ function Controls(props: {
     const boosted = isAttack ? packetDamage(view, p.packet) * mults.reduce((m, c) => m * c.value, 1) : 0;
     return (
       <>
-        <button type="button" className="btn defend" disabled={!block} onClick={() => respond(block)}>
+        <button type="button" className="btn defend" data-ctl="block" disabled={!block || !ok('block')} onClick={() => respond(block)}>
           ⛨ Block
         </button>
-        <button type="button" className="btn defend" disabled={!reverse} onClick={() => respond(reverse, mults.map((c) => c.id))}>
+        <button type="button" className="btn defend" data-ctl="reverse" disabled={!reverse || !ok('reverse')} onClick={() => respond(reverse, mults.map((c) => c.id))}>
           ⇄ Reverse
           {isAttack && mults.length ? (
             <>
@@ -1328,10 +1363,10 @@ function Controls(props: {
             </>
           ) : null}
         </button>
-        <button type="button" className="btn defend" disabled={!skip} onClick={() => respond(skip)}>
+        <button type="button" className="btn defend" data-ctl="skip" disabled={!skip || !ok('skip')} onClick={() => respond(skip)}>
           ⦸ Skip
         </button>
-        <button type="button" className="btn ghost" onClick={() => send({ type: 'pass', player: me })}>
+        <button type="button" className="btn ghost" data-ctl="pass" disabled={!ok('pass')} onClick={() => send({ type: 'pass', player: me })}>
           Take it
         </button>
         {isAttack && reverse && <span className="hint">Select multipliers first to boost your Reverse.</span>}

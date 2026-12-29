@@ -44,7 +44,7 @@ export class GameHost {
 
   constructor(
     initial: GameState,
-    private options: { botDelayMs: number; seats?: SeatSetup[] } = { botDelayMs: 900 },
+    private options: { botDelayMs: number; seats?: SeatSetup[]; decide?: (view: PlayerView) => Action } = { botDelayMs: 900 },
   ) {
     this.state = initial;
     if (options.seats) this.setup = { seats: options.seats, config: initial.config };
@@ -115,7 +115,7 @@ export class GameHost {
     const seat = this.state.players.find((p) => p.id === pending.player);
     if (seat?.controller !== 'bot') return;
     this.botTimer = setTimeout(() => {
-      const action = decideBot(getPlayerView(this.state, seat.id));
+      const action = (this.options.decide ?? decideBot)(getPlayerView(this.state, seat.id));
       const result = this.dispatch(action);
       // A bad bot decision must never stall the game.
       if (!result.ok) this.dispatch(fallback(this.state, seat.id));
